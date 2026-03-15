@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disease Detectives: Ultimate Acronym Master</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #2980b9;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --bg-color: #ecf0f1;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #score-board {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: var(--primary);
+            z-index: 1000;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 800px;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        h1 { margin-top: 0; color: var(--primary); font-size: 1.8rem; }
+        .progress { color: #7f8c8d; margin-bottom: 20px; font-weight: 500; font-size: 0.95rem; }
+        #question-text { font-size: 1.35rem; line-height: 1.6; margin-bottom: 25px; font-weight: bold; color: var(--secondary); }
+        
+        /* Multiple Choice Grid */
+        .options-grid { display: flex; flex-direction: column; gap: 12px; }
+        
+        button.option-btn {
+            background: white; border: 2px solid #bdc3c7; color: var(--text-color);
+            padding: 16px; border-radius: 8px; font-size: 1.05rem; cursor: pointer;
+            text-align: left; transition: all 0.2s; font-weight: 500;
+        }
+        button.option-btn:hover:not(:disabled) { border-color: var(--secondary); background-color: #ebf5fb; }
+        button.option-btn.correct { background-color: #d5f5e3 !important; border-color: var(--success) !important; color: #145a32 !important; }
+        button.option-btn.wrong { background-color: #fadbd8 !important; border-color: var(--danger) !important; color: #7b241c !important; }
+        button.option-btn:disabled { cursor: not-allowed; opacity: 0.8; }
+
+        /* Free Response Area */
+        .fr-area { display: none; flex-direction: column; gap: 15px; }
+        input[type="text"] {
+            width: 100%; padding: 15px; font-size: 1.1rem; border: 2px solid #bdc3c7;
+            border-radius: 8px; box-sizing: border-box; transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { outline: none; border-color: var(--secondary); }
+        .submit-btn {
+            background: var(--secondary); color: white; border: none; padding: 15px;
+            border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer;
+        }
+        .submit-btn:hover { background: #1f618d; }
+
+        #feedback-area {
+            margin-top: 25px; padding: 20px; border-radius: 8px; display: none;
+            line-height: 1.5; font-size: 1.1rem; background-color: #f8f9f9; border: 1px solid #d0d3d4;
+        }
+        .feedback-title { font-weight: bold; margin-bottom: 10px; font-size: 1.2rem; }
+
+        .controls { margin-top: 30px; display: flex; justify-content: space-between; align-items: center; }
+        #next-btn { background: var(--secondary); color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 1rem; cursor: pointer; display: none; font-weight: 600; }
+        #next-btn:hover { background: #1f618d; }
+        #end-btn { background: transparent; border: none; color: #95a5a6; text-decoration: underline; cursor: pointer; font-size: 0.95rem; }
+        #end-btn:hover { color: var(--text-color); }
+
+        .hidden { display: none !important; }
+        .result-score { font-size: 4rem; color: var(--secondary); font-weight: bold; margin: 20px 0; }
+        #restart-btn { background: var(--success); color: white; border: none; padding: 15px 30px; border-radius: 8px; font-size: 1.1rem; font-weight: 600; cursor: pointer; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">Score: <span id="current-score">0</span> / 82</div>
+
+    <div class="container" id="quiz-container">
+        <h1>Ultimate Acronym Master</h1>
+        <div class="progress" id="progress-text">Question 1 of 82</div>
+        <div id="question-text">Loading question...</div>
+        
+        <div id="options-container" class="options-grid"></div>
+        
+        <div id="fr-container" class="fr-area">
+            <input type="text" id="fr-input" placeholder="Type the full name exactly here..." autocomplete="off">
+            <button class="submit-btn" id="fr-submit" onclick="checkFreeResponse()">Submit Answer</button>
+        </div>
+
+        <div id="feedback-area">
+            <div class="feedback-title" id="feedback-title"></div>
+            <div id="feedback-text"></div>
+        </div>
+        <div class="controls">
+            <button id="end-btn" onclick="endTest()">Stop Test & View Score</button>
+            <button id="next-btn" onclick="loadNextQuestion()">Next Question &rarr;</button>
+        </div>
+    </div>
+
+    <div class="container hidden" id="result-container" style="text-align: center;">
+        <h1>Test Complete</h1>
+        <p style="font-size: 1.2rem; color: #34495e;">Here is your final score:</p>
+        <div class="result-score" id="final-score-display">0 / 82</div>
+        <div id="final-message" style="font-size: 1.1rem; margin-bottom: 30px;"></div>
+        <button id="restart-btn" onclick="location.reload()">Restart Quiz</button>
+    </div>
+
+<script>
+    // The Master Database of Acronyms
+    const db = [
+        { a: "AIDS", name: "Acquired Immunodeficiency Syndrome", def: "The final, most severe stage of an HIV infection where the immune system is badly damaged." },
+        { a: "AR", name: "Attack Rate", def: "The percentage of an at-risk population that contracts a disease during a specific outbreak." },
+        { a: "ArboNET", name: "National Arboviral Surveillance System", def: "A CDC-managed system that tracks diseases spread by mosquitoes and ticks." },
+        { a: "BRFSS", name: "Behavioral Risk Factor Surveillance System", def: "A nationwide system of telephone surveys that collects data on adult health-related risk behaviors." },
+        { a: "CDC", name: "Centers for Disease Control and Prevention", def: "The primary national public health agency of the United States." },
+        { a: "CFR", name: "Case Fatality Rate", def: "The proportion of people diagnosed with a specific disease who end up dying from that disease." },
+        { a: "CSTE", name: "Council of State and Territorial Epidemiologists", def: "The organization that decides which diseases should be officially notifiable to the CDC." },
+        { a: "EIS", name: "Epidemic Intelligence Service", def: "The CDC's elite fellowship program of disease detectives dispatched to investigate outbreaks." },
+        { a: "EPA", name: "Environmental Protection Agency", def: "The U.S. agency responsible for protecting human health and the environment." },
+        { a: "EPI", name: "Epidemiology", def: "The study of the distribution and determinants of health-related states and events." },
+        { a: "FDA", name: "Food and Drug Administration", def: "The U.S. agency that regulates food safety, dietary supplements, medications, and vaccines." },
+        { a: "FoodNet", name: "Foodborne Diseases Active Surveillance Network", def: "A collaborative CDC program that actively tracks trends in common foodborne illnesses." },
+        { a: "GI", name: "Gastrointestinal", def: "Referring to the stomach and intestines; often used to describe symptoms in foodborne outbreaks." },
+        { a: "GRADE", name: "Grading of Recommendations Assessment, Development and Evaluation", def: "A systematic framework for assessing the certainty of scientific evidence." },
+        { a: "HAN", name: "Health Alert Network", def: "The CDC's primary method of sharing cleared, urgent information about public health incidents." },
+        { a: "HIT", name: "Herd Immunity Threshold", def: "The specific percentage of a population that must be immune to an infection to prevent it from spreading." },
+        { a: "HIV", name: "Human Immunodeficiency Virus", def: "The virus that attacks the body's immune system and can lead to AIDS." },
+        { a: "MMWR", name: "Morbidity and Mortality Weekly Report", def: "The CDC's weekly scientific publication containing epidemiological reports and data." },
+        { a: "MRSA", name: "Methicillin-resistant Staphylococcus aureus", def: "A type of staph bacteria that has become resistant to many antibiotics." },
+        { a: "NARMS", name: "National Antimicrobial Resistance Monitoring System", def: "A surveillance system that tracks changes in the antibiotic resistance of intestinal bacteria." },
+        { a: "NHANES", name: "National Health and Nutrition Examination Survey", def: "A unique study program that assesses the health of Americans by combining interviews with physical examinations." },
+        { a: "NIH", name: "National Institutes of Health", def: "The primary U.S. federal agency conducting and supporting medical and biomedical research." },
+        { a: "NNDSS", name: "National Notifiable Diseases Surveillance System", def: "A nationwide system that enables all levels of public health to share data on officially reportable diseases." },
+        { a: "NPV", name: "Negative Predictive Value", def: "The probability that a person with a negative test result truly does not have the disease." },
+        { a: "OR", name: "Odds Ratio", def: "A statistic used in Case-Control studies to measure the association between an exposure and an outcome." },
+        { a: "OSHA", name: "Occupational Safety and Health Administration", def: "The U.S. agency that ensures safe working conditions." },
+        { a: "PHEIC", name: "Public Health Emergency of International Concern", def: "A formal declaration by the WHO of an extraordinary event that poses a public health risk to multiple countries." },
+        { a: "PPE", name: "Personal Protective Equipment", def: "Specialized clothing or equipment worn by healthcare workers for protection." },
+        { a: "PPV", name: "Positive Predictive Value", def: "The probability that a person with a positive test result actually has the disease." },
+        { a: "PulseNet", name: "National Molecular Subtyping Network for Foodborne Disease Surveillance", def: "A national laboratory network that connects foodborne illness cases together by using DNA fingerprinting." },
+        { a: "R0", name: "Basic Reproduction Number", def: "The expected number of secondary cases produced by a single infection in a susceptible population." },
+        { a: "RCT", name: "Randomized Controlled Trial", def: "An experimental study design where participants are randomly assigned to a treatment or control group." },
+        { a: "RR", name: "Relative Risk", def: "A statistic used in Cohort studies to compare the risk of a disease in an exposed group to the risk in an unexposed group." },
+        { a: "SARS", name: "Severe Acute Respiratory Syndrome", def: "A highly contagious viral respiratory illness caused by a coronavirus." },
+        { a: "STEC", name: "Shiga toxin-producing Escherichia coli", def: "Strains of E. coli that produce a specific toxin, causing severe foodborne illness." },
+        { a: "STI", name: "Sexually Transmitted Infection", def: "Infections that are passed from one person to another through sexual contact." },
+        { a: "USDA", name: "United States Department of Agriculture", def: "The U.S. federal department responsible for food safety inspections regarding meat, poultry, and eggs." },
+        { a: "VAERS", name: "Vaccine Adverse Event Reporting System", def: "A national early warning system to detect possible safety problems in U.S.-licensed vaccines." },
+        { a: "VTEC", name: "Verocytotoxin-producing Escherichia coli", def: "Another name for STEC; strains of E. coli that produce harmful toxins." },
+        { a: "WHO", name: "World Health Organization", def: "A specialized agency of the United Nations responsible for international public health." },
+        { a: "YRBSS", name: "Youth Risk Behavior Surveillance System", def: "A CDC system that monitors health-risk behaviors among middle and high school students." }
+    ];
+
+    let quizQuestions = [];
+    let currentQIndex = 0;
+    let score = 0;
+
+    // DOM Elements
+    const quizContainer = document.getElementById('quiz-container');
+    const resultContainer = document.getElementById('result-container');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const frContainer = document.getElementById('fr-container');
+    const frInput = document.getElementById('fr-input');
+    const frSubmit = document.getElementById('fr-submit');
+    const progressText = document.getElementById('progress-text');
+    const currentScoreDisplay = document.getElementById('current-score');
+    const feedbackArea = document.getElementById('feedback-area');
+    const feedbackTitle = document.getElementById('feedback-title');
+    const feedbackText = document.getElementById('feedback-text');
+    const nextBtn = document.getElementById('next-btn');
+
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    function generateQuiz() {
+        let questions = [];
+        db.forEach(item => {
+            // Generate FR Question (What does it stand for?)
+            questions.push({
+                type: 'FR',
+                acronym: item.a,
+                q: `What does the acronym <b>${item.a}</b> stand for?`,
+                correctName: item.name
+            });
+
+            // Generate MC Question (What does it represent/definition?)
+            // Pick 3 random wrong definitions
+            let wrongDefs = db.filter(x => x.a !== item.a).map(x => x.def);
+            wrongDefs = shuffleArray(wrongDefs).slice(0, 3);
+            let options = shuffleArray([{text: item.def, isCorrect: true}, ...wrongDefs.map(d => ({text: d, isCorrect: false}))]);
+            
+            questions.push({
+                type: 'MC',
+                acronym: item.a,
+                q: `What does <b>${item.a}</b> represent in public health?`,
+                options: options,
+                correctName: item.name,
+                correctDef: item.def
+            });
+        });
+
+        return shuffleArray(questions);
+    }
+
+    function initQuiz() {
+        quizQuestions = generateQuiz();
+        currentQIndex = 0;
+        score = 0;
+        document.getElementById('score-board').innerHTML = `Score: <span id="current-score">0</span> / ${quizQuestions.length}`;
+        renderQuestion();
+    }
+
+    // Allow 'Enter' key to submit free response
+    frInput.addEventListener("keypress", function(event) {
+        if (event.key === "Enter" && frSubmit.disabled === false) {
+            event.preventDefault();
+            checkFreeResponse();
+        }
+    });
+
+    function renderQuestion() {
+        feedbackArea.style.display = 'none';
+        nextBtn.style.display = 'none';
+        optionsContainer.innerHTML = '';
+        frInput.value = '';
+        frInput.disabled = false;
+        frSubmit.disabled = false;
+
+        if (currentQIndex >= quizQuestions.length) {
+            endTest();
+            return;
+        }
+
+        const currentQ = quizQuestions[currentQIndex];
+        progressText.innerText = `Question ${currentQIndex + 1} of ${quizQuestions.length}`;
+        questionText.innerHTML = currentQ.q;
+
+        if (currentQ.type === 'MC') {
+            optionsContainer.style.display = 'flex';
+            frContainer.style.display = 'none';
+            currentQ.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt.text;
+                btn.onclick = () => selectMCAnswer(i, btn);
+                optionsContainer.appendChild(btn);
+            });
+        } else {
+            optionsContainer.style.display = 'none';
+            frContainer.style.display = 'flex';
+            frInput.focus();
+        }
+    }
+
+    function selectMCAnswer(selectedIndex, btnElement) {
+        const currentQ = quizQuestions[currentQIndex];
+        const isCorrect = currentQ.options[selectedIndex].isCorrect;
+
+        const allBtns = document.querySelectorAll('.option-btn');
+        allBtns.forEach((btn, i) => {
+            btn.disabled = true;
+            if (currentQ.options[i].isCorrect) btn.classList.add('correct');
+        });
+
+        showFeedback(isCorrect, `<b>${currentQ.acronym}</b> stands for: <i>${currentQ.correctName}</i><br><br><b>Definition:</b> ${currentQ.correctDef}`);
+    }
+
+    function checkFreeResponse() {
+        const currentQ = quizQuestions[currentQIndex];
+        frInput.disabled = true;
+        frSubmit.disabled = true;
+
+        const userAnswer = frInput.value.trim().toLowerCase();
+        const correctAnswer = currentQ.correctName.toLowerCase();
+        
+        // Basic normalization for slight fuzziness (removing hyphens, commas, extra spaces)
+        const normalize = (str) => str.replace(/[-,\/]/g, ' ').replace(/\s+/g, ' ').trim();
+        const isCorrect = normalize(userAnswer) === normalize(correctAnswer);
+
+        if (isCorrect) {
+            frInput.style.borderColor = "var(--success)";
+            frInput.style.backgroundColor = "#d5f5e3";
+        } else {
+            frInput.style.borderColor = "var(--danger)";
+            frInput.style.backgroundColor = "#fadbd8";
+        }
+
+        // Find definition for context
+        const def = db.find(x => x.a === currentQ.acronym).def;
+        showFeedback(isCorrect, `<b>Correct Full Name:</b> ${currentQ.correctName}<br><br><b>Definition:</b> ${def}`);
+    }
+
+    function showFeedback(isCorrect, explanationHtml) {
+        feedbackArea.style.display = 'block';
+        if (isCorrect) {
+            score++;
+            document.getElementById('current-score').innerText = score;
+            feedbackTitle.innerText = "Correct!";
+            feedbackArea.className = "show-correct";
+        } else {
+            feedbackTitle.innerText = "Incorrect.";
+            feedbackArea.className = "show-wrong";
+        }
+        feedbackText.innerHTML = explanationHtml;
+        nextBtn.style.display = 'block';
+    }
+
+    function loadNextQuestion() {
+        currentQIndex++;
+        renderQuestion();
+    }
+
+    function endTest() {
+        quizContainer.classList.add('hidden');
+        document.getElementById('score-board').classList.add('hidden');
+        resultContainer.classList.remove('hidden');
+
+        document.getElementById('final-score-display').innerText = `${score} / ${quizQuestions.length}`;
+        
+        let percentage = Math.round((score / quizQuestions.length) * 100);
+        
+        let msg = "";
+        if (percentage >= 95) msg = "Elite Epidemiologist! You've mastered every single acronym.";
+        else if (percentage >= 80) msg = "Great job! You are incredibly well-prepared for these questions.";
+        else msg = "Good practice! Spelling out the full names takes time to memorize. Keep reviewing!";
+
+        document.getElementById('final-message').innerText = `${msg} (${percentage}%)`;
+    }
+
+    window.onload = initQuiz;
+</script>
+
+</body>
+</html>
